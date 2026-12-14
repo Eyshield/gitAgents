@@ -1,54 +1,24 @@
-import {
-  hasExtensionRuntimeError,
-  isExtensionContextValid
-} from "@/core/extension-context"
+import { sendBackgroundRequest } from "@/services/runtimeMessaging"
 
 import type { WorkflowSnapshot } from "./types"
 
-type SnapshotMessage =
+export type SnapshotMessage =
   | { type: "saveWorkflowSnapshot"; snapshot: WorkflowSnapshot }
   | { type: "listWorkflowSnapshots"; workflowKey?: string }
   | { type: "deleteWorkflowSnapshot"; snapshotId: string }
 
-type SnapshotResponse = {
+export type SnapshotResponse = {
   ok: boolean
   snapshot?: WorkflowSnapshot
   snapshots?: WorkflowSnapshot[]
+  code?: string
   error?: string
 }
 
-/**
- * Envoie un message au service de versioning local (background script) via
- * chrome.runtime.sendMessage. Ne rejette jamais : en cas d'erreur (contexte
- * invalide, service indisponible), retourne `{ ok: false, error }`.
- */
 function sendMessage(message: SnapshotMessage): Promise<SnapshotResponse> {
-  return new Promise((resolve) => {
-    if (!isExtensionContextValid()) {
-      resolve({
-        ok: false,
-        error: "The extension context is no longer available."
-      })
-      return
-    }
-
-    try {
-      chrome.runtime.sendMessage(message, (response?: SnapshotResponse) => {
-        if (hasExtensionRuntimeError() || !response) {
-          resolve({
-            ok: false,
-            error: "The local versioning service is unavailable."
-          })
-          return
-        }
-        resolve(response)
-      })
-    } catch {
-      resolve({
-        ok: false,
-        error: "The local versioning service is unavailable."
-      })
-    }
+  return sendBackgroundRequest<SnapshotMessage, SnapshotResponse>(message, {
+    unavailableMessage: "The local versioning service is unavailable.",
+    unavailableCode: "STORAGE_ERROR"
   })
 }
 

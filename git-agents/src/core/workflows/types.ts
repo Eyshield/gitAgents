@@ -16,6 +16,10 @@ export type WorkflowConnection = {
   sourceHandle?: string
   targetHandle?: string
   label?: string
+  outputType?: string
+  outputIndex?: number
+  inputIndex?: number
+  destinationOrder?: number
 }
 
 export type InternalWorkflowModel = {

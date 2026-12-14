@@ -1,5 +1,13 @@
 # Project Tracker
 
+## Visual Diffs détaillés — 2026-11-06
+
+- [x] Capture automatique d'un snapshot quand un workflow GitHub valide est visualisé.
+- [x] Comparaison de propriétés n8n, connexions et déplacements avec validation de compatibilité.
+- [x] Historique popup avec choix des versions et ouverture de l'onglet Visual Diffs.
+- [x] Graphe fusionné avec filtres, résumé, légende et panneau de détails assaini.
+- Validation : `npx tsc --noEmit` et `npm run build` réussis.
+
 ## English UI — 2026-09-29
 
 - [x] Translate the extension UI and user-facing runtime messages into English.

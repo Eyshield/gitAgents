@@ -1,4 +1,3 @@
-import { N8nWorkflowSource } from "@/integrations/n8n/n8nWorkflowSource"
 import {
   LocalGitError,
   type AddResult,
@@ -122,7 +121,7 @@ function mapStorageError(error: unknown): LocalGitError {
  */
 export class DefaultLocalGitService implements LocalGitService {
   constructor(
-    private readonly source: WorkflowSource = new N8nWorkflowSource(),
+    private readonly source: WorkflowSource = new ProvidedWorkflowSource(undefined),
     private readonly repository = new LocalGitRepository()
   ) {}
 

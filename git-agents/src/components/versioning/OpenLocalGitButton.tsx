@@ -1,7 +1,6 @@
 import { isExtensionContextValid } from "@/core/extension-context"
+import { Info } from "lucide-react"
 import { useEffect, useState } from "react"
-
-import "@/styles/globals.css"
 
 const LOG_PREFIX = "[GitAgent][popup]"
 
@@ -36,12 +35,12 @@ function readActiveWorkflow(): Promise<ActiveWorkflow | null> {
         resolve(null)
         return
       }
-      const activeWorkflow = getActiveWorkflow(tabs[0])
-      resolve(activeWorkflow)
+      resolve(getActiveWorkflow(tabs[0]))
     })
   })
 }
 
+/** Action section for opening the Add / Commit panel in an active local n8n tab. */
 export function OpenLocalGitButton() {
   const [workflow, setWorkflow] = useState<ActiveWorkflow | null>(null)
   const [loading, setLoading] = useState(true)
@@ -81,37 +80,49 @@ export function OpenLocalGitButton() {
     )
   }
 
+  const isDisabled = loading || !workflow || opening
+
   return (
-    <section className="space-y-3 border-t border-border pt-4">
-      <div>
-        <h2 className="text-sm font-medium text-foreground">Local n8n Git</h2>
-        <p className="mt-1 text-xs leading-4 text-muted-foreground">
+    <section aria-labelledby="local-n8n-git-heading" className="space-y-3">
+      <div className="space-y-1">
+        <h2
+          id="local-n8n-git-heading"
+          className="text-[14px] font-medium leading-5 text-popup-text">
+          Local n8n Git
+        </h2>
+        <p className="text-[12px] leading-4 text-popup-secondary">
           Open the Add / Commit panel directly in the active n8n tab.
         </p>
       </div>
-      {loading && (
-        <p className="text-xs text-muted-foreground">Reading active tab…</p>
-      )}
+
+      <button
+        type="button"
+        disabled={isDisabled}
+        onClick={openPanel}
+        className="h-9 w-full rounded-lg border-0 bg-popup-accent px-3 text-[13px] font-medium text-white transition-colors duration-120 motion-reduce:transition-none hover:bg-popup-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-popup-accent focus-visible:ring-offset-2 focus-visible:ring-offset-popup-bg disabled:pointer-events-none disabled:opacity-50">
+        {opening ? "Opening…" : "Open Add / Commit panel"}
+      </button>
+
       {!loading && !workflow && (
-        <p className="rounded-md border border-border bg-surface p-3 text-xs leading-4 text-muted-foreground">
-          First open a local n8n workflow at
-          <span className="mx-1 font-mono text-foreground">
-            http://localhost:5678/workflow/&lt;id&gt;
+        <p className="flex items-start gap-2 text-[12px] leading-4 text-popup-muted">
+          <Info
+            aria-hidden="true"
+            className="mt-0.5 size-4 shrink-0 text-popup-muted"
+            strokeWidth={1.5}
+          />
+          <span>
+            Open a workflow at{" "}
+            <span className="font-mono text-popup-secondary">
+              localhost:5678/workflow/&lt;id&gt;
+            </span>
           </span>
-          .
         </p>
       )}
-      {!loading && workflow && (
-        <button
-          className="h-8 w-full rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-50"
-          disabled={opening}
-          onClick={openPanel}
-          type="button">
-          {opening ? "Opening…" : "Open local Git panel"}
-        </button>
-      )}
+
       {notice && (
-        <p className="break-words text-xs text-muted-foreground">{notice}</p>
+        <p className="break-words text-[12px] leading-4 text-popup-secondary">
+          {notice}
+        </p>
       )}
     </section>
   )

@@ -1,4 +1,3 @@
-import { isExtensionContextValid } from "@/core/extension-context"
 import type {
   AddResult,
   Commit,
@@ -6,8 +5,8 @@ import type {
   PushErrorCode,
   StatusEntry
 } from "@/models/localGit"
+import { sendBackgroundRequest } from "@/services/runtimeMessaging"
 
-const LOG_PREFIX = "[GitAgent][messaging]"
 export type LocalGitRequest =
   | { type: "refreshLocalGitStatus"; workflowId: string; workflow: unknown }
   | {
@@ -75,103 +74,39 @@ export function isLocalGitRequest(value: unknown): value is LocalGitRequest {
   return request.type === "listLocalGitCommits"
 }
 
-/**
- * Envoie une requête Git locale au background script via chrome.runtime.sendMessage.
- * Ne rejette jamais : en cas d'erreur (contexte invalide, service indisponible),
- * retourne `{ ok: false, error }`. Les wrappers exportés ci-dessous s'appuient dessus.
- */
-function sendMessage(message: LocalGitRequest): Promise<LocalGitResponse> {
-  return new Promise((resolve) => {
-    if (!isExtensionContextValid()) {
-      console.error(`${LOG_PREFIX} invalid extension context`)
-      resolve({
-        ok: false,
-        error: "The local service is unavailable. Reload the extension."
-      })
-      return
-    }
-
-    try {
-      chrome.runtime.sendMessage(message, (response?: LocalGitResponse) => {
-        const runtimeError = chrome.runtime.lastError
-        if (runtimeError || !response) {
-          console.error(`${LOG_PREFIX} response unavailable`, {
-            type: message.type,
-            error: runtimeError?.message
-          })
-          resolve({
-            ok: false,
-            error: "The local service is unavailable. Reload the extension."
-          })
-          return
-        }
-        resolve(response)
-      })
-    } catch {
-      console.error(`${LOG_PREFIX} sendMessage exception`, {
-        type: message.type
-      })
-      resolve({
-        ok: false,
-        error: "The local service is unavailable. Reload the extension."
-      })
-    }
+function sendLocalGitMessage(
+  message: LocalGitRequest
+): Promise<LocalGitResponse> {
+  return sendBackgroundRequest<LocalGitRequest, LocalGitResponse>(message, {
+    unavailableMessage: "The local service is unavailable. Reload the extension.",
+    unavailableCode: "STORAGE_ERROR"
   })
 }
 
 export const refreshLocalGitStatus = (workflowId: string, workflow: unknown) =>
-  sendMessage({ type: "refreshLocalGitStatus", workflowId, workflow })
+  sendLocalGitMessage({ type: "refreshLocalGitStatus", workflowId, workflow })
 
 export const addLocalGit = (
   workflowId: string,
   workflow: unknown,
   filePath?: string
-) => sendMessage({ type: "addLocalGit", workflowId, workflow, filePath })
+) =>
+  sendLocalGitMessage({ type: "addLocalGit", workflowId, workflow, filePath })
 
 export const commitLocalGit = (message: string, author?: string) =>
-  sendMessage({ type: "commitLocalGit", message, author })
+  sendLocalGitMessage({ type: "commitLocalGit", message, author })
 
 export const listLocalGitCommits = (limit = 10) =>
-  sendMessage({ type: "listLocalGitCommits", limit })
+  sendLocalGitMessage({ type: "listLocalGitCommits", limit })
 
 export function readN8nWorkflow(
   workflowId: string
 ): Promise<N8nWorkflowResponse> {
-  return new Promise((resolve) => {
-    const message: N8nWorkflowRequest = { type: "readN8nWorkflow", workflowId }
-    if (!isExtensionContextValid()) {
-      console.error(`${LOG_PREFIX} invalid extension context`)
-      resolve({
-        ok: false,
-        code: "N8N_UNREACHABLE",
-        error: "The local service is unavailable. Reload the extension."
-      })
-      return
+  return sendBackgroundRequest<N8nWorkflowRequest, N8nWorkflowResponse>(
+    { type: "readN8nWorkflow", workflowId },
+    {
+      unavailableMessage: "Unable to read the workflow from n8n.",
+      unavailableCode: "N8N_UNREACHABLE"
     }
-
-    try {
-      chrome.runtime.sendMessage(message, (response?: N8nWorkflowResponse) => {
-        const runtimeError = chrome.runtime.lastError
-        if (runtimeError || !response) {
-          console.error(`${LOG_PREFIX} n8n read unavailable`, {
-            error: runtimeError?.message
-          })
-          resolve({
-            ok: false,
-            code: "N8N_UNREACHABLE",
-            error: "Unable to read the workflow from n8n."
-          })
-          return
-        }
-        resolve(response)
-      })
-    } catch {
-      console.error(`${LOG_PREFIX} exception while reading n8n`)
-      resolve({
-        ok: false,
-        code: "N8N_UNREACHABLE",
-        error: "Unable to read the workflow from n8n."
-      })
-    }
-  })
+  )
 }

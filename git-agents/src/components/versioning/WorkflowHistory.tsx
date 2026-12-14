@@ -1,199 +1,198 @@
-import { Button } from "@/components/ui/button"
-import { diffWorkflowSnapshots } from "@/core/versioning/diff"
 import { listWorkflowSnapshots } from "@/core/versioning/messaging"
-import type { WorkflowDiff, WorkflowSnapshot } from "@/core/versioning/types"
-import { useEffect, useMemo, useState } from "react"
+import {
+  formatSnapshotDate,
+  getInitialWorkflowKey,
+  getWorkflowChoices,
+  getWorkflowSnapshots,
+  hasWorkflowChoice,
+  type WorkflowChoice
+} from "@/core/versioning/snapshot-selectors"
+import type { WorkflowSnapshot } from "@/core/versioning/types"
+import { History, RefreshCw, RotateCcw } from "lucide-react"
+import { useEffect, useState, type ChangeEvent } from "react"
 
-import "@/styles/globals.css"
-
-function formatDate(timestamp: number): string {
-  return new Intl.DateTimeFormat("en-US", {
-    dateStyle: "short",
-    timeStyle: "short"
-  }).format(timestamp)
+type WorkflowHistoryProps = {
+  snapshots?: WorkflowSnapshot[]
+  onRestoreSnapshot?: (snapshot: WorkflowSnapshot) => void
 }
 
-function DiffSummary({ diff }: { diff: WorkflowDiff }) {
-  if (diff.isIdentical) {
-    return <p className="text-xs text-muted-foreground">No differences.</p>
-  }
+function formatRelativeTime(timestamp: number): string {
+  const diffSeconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000))
+  if (diffSeconds < 60) return "just now"
+  const diffMinutes = Math.floor(diffSeconds / 60)
+  if (diffMinutes < 60) return `${diffMinutes}m ago`
+  const diffHours = Math.floor(diffMinutes / 60)
+  if (diffHours < 24) return `${diffHours}h ago`
+  const diffDays = Math.floor(diffHours / 24)
+  if (diffDays === 1) return "Yesterday"
+  if (diffDays < 7) return `${diffDays}d ago`
+  return formatSnapshotDate(timestamp)
+}
 
-  return (
-    <div className="space-y-2 text-xs">
-      <div className="grid grid-cols-3 gap-2">
-        <div className="rounded border border-border bg-base p-2">
-          <p className="text-muted-foreground">Added</p>
-          <p className="mt-1 text-sm text-success">+{diff.addedNodes.length}</p>
-        </div>
-        <div className="rounded border border-border bg-base p-2">
-          <p className="text-muted-foreground">Modified</p>
-          <p className="mt-1 text-sm text-primary">
-            ~{diff.modifiedNodes.length}
-          </p>
-        </div>
-        <div className="rounded border border-border bg-base p-2">
-          <p className="text-muted-foreground">Removed</p>
-          <p className="mt-1 text-sm text-error">-{diff.removedNodes.length}</p>
-        </div>
-      </div>
-      <p className="text-muted-foreground">
-        Connections: +{diff.addedConnections.length} / -
-        {diff.removedConnections.length}
-      </p>
-      {(diff.addedNodes.length > 0 ||
-        diff.removedNodes.length > 0 ||
-        diff.modifiedNodes.length > 0) && (
-        <ul className="space-y-1 rounded border border-border bg-base p-2">
-          {diff.addedNodes.map((change) => (
-            <li className="text-success" key={`added-${change.id}`}>
-              + {change.after?.name ?? change.id}
-            </li>
-          ))}
-          {diff.modifiedNodes.map((change) => (
-            <li className="text-primary" key={`modified-${change.id}`}>
-              ~ {change.after?.name ?? change.id}
-            </li>
-          ))}
-          {diff.removedNodes.map((change) => (
-            <li className="text-error" key={`removed-${change.id}`}>
-              - {change.before?.name ?? change.id}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+/** Lists locally saved workflow snapshots in the popup. */
+export function WorkflowHistory({
+  snapshots: controlledSnapshots,
+  onRestoreSnapshot
+}: WorkflowHistoryProps) {
+  const [internalSnapshots, setInternalSnapshots] = useState<WorkflowSnapshot[]>(
+    []
   )
-}
-
-export function WorkflowHistory() {
-  const [snapshots, setSnapshots] = useState<WorkflowSnapshot[]>([])
-  const [fromId, setFromId] = useState("")
-  const [toId, setToId] = useState("")
-  const [loading, setLoading] = useState(true)
+  const [workflowKey, setWorkflowKey] = useState("")
+  const [loading, setLoading] = useState(controlledSnapshots === undefined)
   const [error, setError] = useState<string | null>(null)
+  const [restoredId, setRestoredId] = useState<string | null>(null)
 
-  const loadSnapshots = () => {
+  const snapshots = controlledSnapshots ?? internalSnapshots
+
+  async function loadSnapshots() {
     setLoading(true)
     setError(null)
-    void listWorkflowSnapshots()
-      .then((response) => {
-        if (!response.ok || !response.snapshots) {
-          setError(
-            response.error ?? "Unable to load local history."
-          )
-          setLoading(false)
-          return
-        }
-        setSnapshots(response.snapshots)
-        setFromId((current) => current || response.snapshots?.[1]?.id || "")
-        setToId((current) => current || response.snapshots?.[0]?.id || "")
+    try {
+      const response = await listWorkflowSnapshots()
+      if (!response.ok || !response.snapshots) {
+        setError(response.error ?? "Unable to load local history.")
         setLoading(false)
-      })
-      .catch(() => {
-        setError("The local service is unavailable. Reload the extension.")
-        setLoading(false)
-      })
+        return
+      }
+
+      const availableSnapshots = response.snapshots
+      const choices = getWorkflowChoices(availableSnapshots)
+      const currentWorkflowExists = hasWorkflowChoice(choices, workflowKey)
+      const nextWorkflowKey = currentWorkflowExists
+        ? workflowKey
+        : getInitialWorkflowKey(choices)
+
+      setInternalSnapshots(availableSnapshots)
+      setWorkflowKey(nextWorkflowKey)
+    } catch {
+      setError(
+        "The local snapshot service is unavailable. Reload the extension."
+      )
+    }
+    setLoading(false)
   }
 
   useEffect(() => {
-    loadSnapshots()
-  }, [])
+    if (controlledSnapshots !== undefined) {
+      const choices = getWorkflowChoices(controlledSnapshots)
+      if (!hasWorkflowChoice(choices, workflowKey)) {
+        setWorkflowKey(getInitialWorkflowKey(choices))
+      }
+      return
+    }
+    void loadSnapshots()
+  }, [controlledSnapshots])
 
-  const diff = useMemo(() => {
-    const from = snapshots.find((snapshot) => snapshot.id === fromId)
-    const to = snapshots.find((snapshot) => snapshot.id === toId)
-    return from && to ? diffWorkflowSnapshots(from, to) : null
-  }, [fromId, snapshots, toId])
+  const workflowChoices = getWorkflowChoices(snapshots)
+  const activeKey = workflowKey || getInitialWorkflowKey(workflowChoices)
+  const workflowSnapshots = getWorkflowSnapshots(snapshots, activeKey)
+
+  function handleWorkflowChange(event: ChangeEvent<HTMLSelectElement>) {
+    setWorkflowKey(event.currentTarget.value)
+  }
+
+  function handleRestore(snapshot: WorkflowSnapshot) {
+    if (onRestoreSnapshot) {
+      onRestoreSnapshot(snapshot)
+    } else if (typeof navigator !== "undefined" && navigator.clipboard) {
+      void navigator.clipboard.writeText(JSON.stringify(snapshot.model, null, 2))
+    }
+    setRestoredId(snapshot.id)
+    window.setTimeout(() => {
+      setRestoredId((current) => (current === snapshot.id ? null : current))
+    }, 1500)
+  }
 
   return (
-    <section className="space-y-3 border-t border-border pt-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="text-sm font-medium text-foreground">
-            Local history
-          </h3>
-          <p className="break-words text-xs leading-4 text-muted-foreground">
-            Versions remain independent from Git commits.
-          </p>
-        </div>
-        <Button
-          onClick={loadSnapshots}
-          size="sm"
+    <section aria-labelledby="local-history-heading" className="space-y-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <h2
+          id="local-history-heading"
+          className="text-[14px] font-medium leading-5 text-popup-text">
+          Local history
+        </h2>
+        <button
           type="button"
-          variant="outline">
-          Refresh
-        </Button>
+          aria-label="Refresh local history"
+          title="Refresh local history"
+          disabled={loading}
+          onClick={() => void loadSnapshots()}
+          className="inline-flex size-7 items-center justify-center rounded-lg border-0 bg-transparent text-popup-secondary transition-colors duration-120 motion-reduce:transition-none hover:bg-popup-hover hover:text-popup-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-popup-accent focus-visible:ring-offset-2 focus-visible:ring-offset-popup-bg disabled:pointer-events-none disabled:opacity-50">
+          <RefreshCw
+            aria-hidden="true"
+            className={`size-4 ${loading ? "animate-spin motion-reduce:animate-none" : ""}`}
+            strokeWidth={1.5}
+          />
+        </button>
       </div>
 
-      {loading && <p className="text-xs text-muted-foreground">Loading…</p>}
-      {!loading && error && <p className="text-xs text-error">{error}</p>}
-      {!loading && !error && snapshots.length === 0 && (
-        <p className="text-xs text-muted-foreground">
-          No snapshots. Open a GitHub workflow to create the first version.
-        </p>
+      {loading && snapshots.length === 0 && (
+        <p className="text-[12px] text-popup-muted">Loading snapshots…</p>
       )}
-      {!loading && !error && snapshots.length > 0 && (
-        <>
-          <div className="space-y-2">
-            {snapshots.slice(0, 5).map((snapshot) => (
-              <div
-                className="rounded-md border border-border bg-surface p-2.5"
-                key={snapshot.id}>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="break-words text-sm leading-5 text-foreground">
-                      {snapshot.name}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {formatDate(snapshot.createdAt)} ·{" "}
-                      {snapshot.model.nodes.length} nodes
-                    </p>
-                  </div>
-                  <span className="max-w-[76px] shrink-0 truncate font-mono text-[10px] text-muted-foreground">
-                    {snapshot.contentHash}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-          {snapshots.length > 1 && (
-            <div className="space-y-3 rounded-md border border-border bg-surface p-3">
-              <div>
-                <p className="text-xs font-medium text-foreground">
-                  Compare two versions
-                </p>
-                <p className="mt-1 text-[11px] leading-4 text-muted-foreground">
-                  Choose a starting version and an ending version.
-                </p>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  aria-label="Starting version"
-                  className="block min-w-0 w-full truncate rounded-md border border-border bg-base px-2 py-2 text-xs text-foreground"
-                  onChange={(event) => setFromId(event.target.value)}
-                  value={fromId}>
-                  {snapshots.map((snapshot) => (
-                    <option key={snapshot.id} value={snapshot.id}>
-                      {formatDate(snapshot.createdAt)}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Ending version"
-                  className="block min-w-0 w-full truncate rounded-md border border-border bg-base px-2 py-2 text-xs text-foreground"
-                  onChange={(event) => setToId(event.target.value)}
-                  value={toId}>
-                  {snapshots.map((snapshot) => (
-                    <option key={snapshot.id} value={snapshot.id}>
-                      {formatDate(snapshot.createdAt)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              {diff && <DiffSummary diff={diff} />}
-            </div>
+
+      {!loading && error && (
+        <p className="text-[12px] text-error">{error}</p>
+      )}
+
+      {!loading && !error && snapshots.length === 0 && (
+        <div className="flex items-center gap-2.5 rounded-lg bg-popup-surface px-3 py-2.5">
+          <History
+            aria-hidden="true"
+            className="size-4 shrink-0 text-popup-muted"
+            strokeWidth={1.5}
+          />
+          <p className="text-[12px] leading-4 text-popup-secondary">
+            No snapshots yet. Open a workflow to save a version.
+          </p>
+        </div>
+      )}
+
+      {!error && snapshots.length > 0 && (
+        <div className="space-y-2">
+          {workflowChoices.length > 1 && (
+            <select
+              aria-label="Select workflow history"
+              value={activeKey}
+              onChange={handleWorkflowChange}
+              className="h-8 w-full rounded-lg border-0 bg-popup-surface px-2.5 text-[12px] text-popup-text transition-colors duration-120 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-popup-accent focus-visible:ring-offset-2 focus-visible:ring-offset-popup-bg">
+              {workflowChoices.map((choice: WorkflowChoice) => (
+                <option key={choice.key} value={choice.key}>
+                  {choice.name} ({choice.count})
+                </option>
+              ))}
+            </select>
           )}
-        </>
+
+          <ul className="divide-y divide-popup-divider">
+            {workflowSnapshots.slice(0, 4).map((snapshot) => (
+              <li
+                key={snapshot.id}
+                className="group flex items-center justify-between gap-2 rounded-lg px-2 py-2 transition-colors duration-120 motion-reduce:transition-none hover:bg-popup-hover">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] font-medium leading-4 text-popup-text">
+                    {snapshot.name}
+                  </p>
+                  <p className="mt-0.5 flex items-center gap-1.5 text-[11px] leading-4 text-popup-muted">
+                    <span>{formatRelativeTime(snapshot.createdAt)}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono text-popup-secondary">
+                      {snapshot.contentHash.slice(0, 7)}
+                    </span>
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => handleRestore(snapshot)}
+                  aria-label={`Restore ${snapshot.name} (${snapshot.contentHash.slice(0, 7)})`}
+                  className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border-0 bg-transparent px-2 text-[12px] font-medium text-popup-accent opacity-0 transition-all duration-120 motion-reduce:transition-none hover:bg-popup-surface focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-popup-accent focus-visible:ring-offset-2 focus-visible:ring-offset-popup-bg group-hover:opacity-100 group-focus-within:opacity-100">
+                  <RotateCcw aria-hidden="true" className="size-3.5" strokeWidth={1.5} />
+                  <span>{restoredId === snapshot.id ? "Copied" : "Restore"}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </section>
   )

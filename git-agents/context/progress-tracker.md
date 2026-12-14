@@ -1,5 +1,14 @@
 # Progress tracker
 
+## Visual Diffs détaillés — 2026-11-06
+
+- Capture automatique des workflows GitHub visualisés via le service de snapshots existant.
+- Diff structuré des nœuds et connexions ; les déplacements restent séparés des changements fonctionnels.
+- Historique popup relié à la page Plasmo `tabs/visual-diffs.html` avec sélecteurs Base/Compare.
+- Page de comparaison avec graphe fusionné, filtres, résumé, légende et panneau de détails.
+- Credentials et champs sensibles masqués dans les valeurs retournées pour l'affichage.
+- Validation : `npx tsc --noEmit` et `npm run build` réussis.
+
 ## English UI — 2026-09-29
 
 - Translated popup, GitHub connection, local Git, workflow viewer, snapshot history, and n8n overlay copy into English.

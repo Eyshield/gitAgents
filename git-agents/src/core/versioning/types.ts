@@ -1,10 +1,6 @@
-import type {
-  InternalWorkflowModel,
-  WorkflowConnection,
-  WorkflowNode
-} from "@/core/workflows/types"
+import type { InternalWorkflowModel } from "@/core/workflows/types"
 
-export type WorkflowProvider = "github" | "gitlab" | "unknown"
+export type WorkflowProvider = "github" | "unknown"
 
 export type WorkflowRemoteRef = {
   provider: WorkflowProvider
@@ -25,27 +21,4 @@ export type WorkflowSnapshot = {
   name: string
   model: InternalWorkflowModel
   remote?: WorkflowRemoteRef
-}
-
-export type NodeChange = {
-  id: string
-  before?: WorkflowNode
-  after?: WorkflowNode
-}
-
-export type ConnectionChange = {
-  id: string
-  before?: WorkflowConnection
-  after?: WorkflowConnection
-}
-
-export type WorkflowDiff = {
-  fromSnapshotId: string
-  toSnapshotId: string
-  addedNodes: NodeChange[]
-  removedNodes: NodeChange[]
-  modifiedNodes: NodeChange[]
-  addedConnections: ConnectionChange[]
-  removedConnections: ConnectionChange[]
-  isIdentical: boolean
 }

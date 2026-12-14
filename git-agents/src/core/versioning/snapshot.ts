@@ -26,6 +26,7 @@ function hash(value: string): string {
   return (result >>> 0).toString(16).padStart(8, "0")
 }
 
+/** Builds a stable key from the remote file or the workflow's own identifier. */
 export function getWorkflowKey(
   workflow: InternalWorkflowModel,
   remote?: WorkflowRemoteRef
@@ -33,6 +34,15 @@ export function getWorkflowKey(
   if (remote) {
     return `${remote.provider}:${remote.owner}/${remote.repository}:${remote.path}`
   }
+
+  const rawWorkflow = workflow.meta.originalRaw
+  if (typeof rawWorkflow === "object" && rawWorkflow !== null) {
+    const workflowId = (rawWorkflow as { id?: unknown }).id
+    if (typeof workflowId === "string" && workflowId.length > 0) {
+      return `${workflow.source}:${workflowId}`
+    }
+  }
+
   return `${workflow.source}:${workflow.meta.name}`
 }
 

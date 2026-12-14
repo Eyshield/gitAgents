@@ -1,4 +1,3 @@
-import { isExtensionContextValid } from "@/core/extension-context"
 import type { RepoRef } from "@/integrations/github/githubRepos"
 import type {
   LinkConfig,
@@ -10,6 +9,7 @@ import type {
   Remote
 } from "@/models/localGit"
 import type { PushStatus } from "@/services/pushService"
+import { sendBackgroundRequest } from "@/services/runtimeMessaging"
 
 export type GitHubRequest =
   | { type: "githubStartDeviceFlow" }
@@ -96,23 +96,9 @@ export function isGitHubRequest(value: unknown): value is GitHubRequest {
  * retourne `{ ok: false, error }`. Toutes les fonctions exportées ci-dessous s'appuient dessus.
  */
 function sendMessage(message: GitHubRequest): Promise<GitHubResponse> {
-  return new Promise((resolve) => {
-    if (!isExtensionContextValid()) {
-      resolve({ ok: false, error: "The extension must be reloaded." })
-      return
-    }
-    try {
-      chrome.runtime.sendMessage(message, (response?: GitHubResponse) => {
-        const runtimeError = chrome.runtime.lastError
-        if (runtimeError || !response) {
-          resolve({ ok: false, error: "The GitHub service is unavailable." })
-          return
-        }
-        resolve(response)
-      })
-    } catch {
-      resolve({ ok: false, error: "The GitHub service is unavailable." })
-    }
+  return sendBackgroundRequest<GitHubRequest, GitHubResponse>(message, {
+    unavailableMessage: "The GitHub service is unavailable.",
+    unavailableCode: "NETWORK_ERROR"
   })
 }
 

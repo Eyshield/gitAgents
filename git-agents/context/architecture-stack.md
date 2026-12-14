@@ -77,6 +77,9 @@ Le `originalRaw` est conservé pour pouvoir reconstruire un export fidèle à la
 - Un snapshot conserve le modèle interne complet, son empreinte, sa date et sa référence distante (`provider`, dépôt, chemin et ref).
 - Une même version chargée plusieurs fois n'est enregistrée qu'une seule fois grâce au couple `workflowKey` / `contentHash`.
 - Le diff compare les nœuds et les connexions par identifiant et expose les ajouts, suppressions et modifications pour le rendu UI.
+- Le content script GitHub enregistre chaque workflow valide visualisé comme snapshot par le message runtime existant ; il associe le snapshot au chemin du fichier distant sans ajouter de permission.
+- L'historique de la popup choisit deux snapshots d'un même workflow et ouvre la page Plasmo `tabs/visual-diffs.html` avec leurs identifiants.
+- La comparaison détaille les propriétés des nœuds, traite les positions séparément, conserve le type et l'index des connexions, et masque les credentials et les champs sensibles dans les valeurs destinées à l'interface.
 - La synchronisation distante avec authentification, écriture Git, PR et MR reste à brancher sur le contrat d'authentification Git prévu par cette architecture.
 
 ### Git local n8n — Add / Commit

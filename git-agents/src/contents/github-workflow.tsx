@@ -1,15 +1,15 @@
 import { Button } from "@/components/ui/button"
 import { WorkflowCanvas } from "@/components/workflow/WorkflowCanvas"
 import {
-  hasExtensionRuntimeError,
-  isExtensionContextValid
-} from "@/core/extension-context"
-import {
   readWorkflowViewMode,
   type WorkflowViewMode
 } from "@/core/settings/view-mode"
+import { saveWorkflowSnapshot } from "@/core/versioning/messaging"
+import { getGitHubWorkflowRef } from "@/core/versioning/remote-ref"
+import { createWorkflowSnapshot } from "@/core/versioning/snapshot"
 import { parseWorkflow } from "@/core/workflows/parse-workflow"
 import type { InternalWorkflowModel } from "@/core/workflows/types"
+import { sendBackgroundRequest } from "@/services/runtimeMessaging"
 import type { PlasmoCSConfig } from "plasmo"
 import type { MouseEvent, ReactNode } from "react"
 import { useEffect, useState } from "react"
@@ -214,40 +214,15 @@ async function readWorkflowValue(codeElement: HTMLElement): Promise<unknown> {
   return parseJsonText(getSourceText(codeElement))
 }
 
-function fetchRawFromBackground(url: string): Promise<string | null> {
-  return new Promise((resolve) => {
-    if (!isExtensionContextValid()) {
-      resolve(null)
-      return
-    }
-
-    try {
-      globalThis.chrome.runtime.sendMessage(
-        { type: "fetchRawWorkflow", url },
-        (response?: { ok?: boolean; text?: string }) => {
-          try {
-            // Reading lastError is required by Chrome for failed message
-            // callbacks, including tabs kept alive through back/forward cache.
-            if (
-              !isExtensionContextValid() ||
-              hasExtensionRuntimeError() ||
-              !response?.ok ||
-              !response.text
-            ) {
-              resolve(null)
-              return
-            }
-            resolve(response.text)
-          } catch {
-            // A service-worker restart/reload invalidates this content script.
-            resolve(null)
-          }
-        }
-      )
-    } catch {
-      resolve(null)
-    }
-  })
+async function fetchRawFromBackground(url: string): Promise<string | null> {
+  const response = await sendBackgroundRequest<
+    { type: "fetchRawWorkflow"; url: string },
+    { ok: boolean; text?: string; code?: string; error?: string }
+  >(
+    { type: "fetchRawWorkflow", url },
+    { unavailableMessage: "Unable to fetch raw workflow." }
+  )
+  return response.ok && response.text ? response.text : null
 }
 
 type WorkflowMount = {
@@ -297,6 +272,7 @@ function mountWorkflow(
   }
 }
 
+/** Parses the current GitHub workflow and mounts the configured viewer. */
 async function tryInject(
   mode: WorkflowViewMode,
   onSourceRequested: () => void
@@ -310,6 +286,7 @@ async function tryInject(
     try {
       const workflow = parseWorkflow(await readWorkflowValue(codeElement))
       if (!workflow) return null
+      saveSnapshotForCurrentWorkflow(workflow)
       const mount = mountWorkflow(codeElement, false)
       const renderManualPrompt = () => {
         mount.showSource()
@@ -342,6 +319,7 @@ async function tryInject(
       mount.restore()
       return null
     }
+    saveSnapshotForCurrentWorkflow(workflow)
     const renderSourcePrompt = () => {
       mount.showSource()
       mount.render(
@@ -373,6 +351,12 @@ async function tryInject(
     )
     return mount.restore
   }
+}
+
+/** Saves this viewed workflow locally and associates it with its GitHub file. */
+function saveSnapshotForCurrentWorkflow(workflow: InternalWorkflowModel): void {
+  const remote = getGitHubWorkflowRef()
+  void saveWorkflowSnapshot(createWorkflowSnapshot(workflow, remote))
 }
 
 function ContentScript() {

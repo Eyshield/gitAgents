@@ -1,12 +1,5 @@
 import { Button } from "@/components/ui/button"
-import type { PushConfirmation } from "@/models/localGit"
-import {
-  getGitHubPushStatus,
-  pullFromGitHub,
-  pushToGitHub
-} from "@/services/githubMessaging"
-import { readN8nWorkflow } from "@/services/localGitMessaging"
-import { useEffect, useState } from "react"
+import { useGitHubPush } from "@/hooks/useGitHubPush"
 
 import "@/styles/globals.css"
 
@@ -23,122 +16,20 @@ export function PushPanel({
   workflowId,
   onPulled
 }: PushPanelProps) {
-  const [status, setStatus] =
-    useState<Awaited<ReturnType<typeof getGitHubPushStatus>>["pushStatus"]>(
-      undefined
-    )
-  const [confirmation, setConfirmation] = useState<PushConfirmation | null>(
-    null
-  )
-  const [working, setWorking] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [conflicts, setConflicts] = useState<string[]>([])
-  const [notice, setNotice] = useState<string | null>(null)
-
-  const refresh = () => {
-    void getGitHubPushStatus().then((response) => {
-      if (response.ok) setStatus(response.pushStatus)
-      else setError(response.error ?? "Unable to read push status.")
-    })
-  }
-
-  useEffect(() => {
-    refresh()
-  }, [refreshKey])
-
-  const push = (options?: {
-    confirmedDefaultBranch?: boolean
-    confirmedOverwrite?: boolean
-  }) => {
-    setWorking(true)
-    setError(null)
-    setConflicts([])
-    setNotice(null)
-    void pushToGitHub(options)
-      .then((response) => {
-        if (!response.ok) {
-          if (
-            response.code === "CONFIRMATION_REQUIRED" &&
-            response.confirmation
-          )
-            setConfirmation(response.confirmation)
-          else setError(response.error ?? "Push failed.")
-          return
-        }
-        const result = response.pushResult
-        setConfirmation(null)
-        setNotice(
-          result
-            ? `${result.pushedCommits} commit(s) pushed.`
-            : "Push complete."
-        )
-        refresh()
-      })
-      .finally(() => setWorking(false))
-  }
-
-  const confirm = () => {
-    if (confirmation === "defaultBranch") push({ confirmedDefaultBranch: true })
-    if (confirmation === "overwrite")
-      push({ confirmedDefaultBranch: true, confirmedOverwrite: true })
-  }
-
-  const pull = () => {
-    setWorking(true)
-    setError(null)
-    setConflicts([])
-    setNotice(null)
-    const request = workflowId
-      ? readN8nWorkflow(workflowId).then((response) => {
-          if (!response.ok) {
-            throw new Error(
-              response.error ?? "Unable to read the current workflow."
-            )
-          }
-          return pullFromGitHub({
-            workflowId,
-            workflow: response.workflow
-          })
-        })
-      : pullFromGitHub()
-    void request
-      .then((response) => {
-        if (!response.ok) {
-          if (response.code === "MERGE_CONFLICT") {
-            setConflicts(response.conflicts ?? [])
-            setError("Pull stopped because of merge conflicts. Resolve them, then commit the merge.")
-          } else if (response.code === "LOCAL_CHANGES") {
-            setError(
-              response.error ??
-                "Pull could not be completed. Commit or stash your local changes before pulling."
-            )
-          } else {
-            setError(response.error ?? "Pull failed.")
-          }
-          return
-        }
-        const result = response.pullResult
-        if (result?.status === "up-to-date") {
-          setNotice("Already up to date.")
-        } else if (result?.status === "merged") {
-          setNotice(
-            `Pull completed successfully. Remote changes were merged into the current branch${result.updatedFiles ? ` (${result.updatedFiles} file(s) updated)` : ""}.`
-          )
-        } else {
-          setNotice(
-            `Pull completed successfully.${result?.updatedFiles ? ` ${result.updatedFiles} file(s) updated.` : ""}`
-          )
-        }
-        refresh()
-        onPulled?.()
-      })
-      .catch((pullError: unknown) => {
-        setError(
-          pullError instanceof Error ? pullError.message : "Pull failed."
-        )
-      })
-      .finally(() => setWorking(false))
-  }
+  const {
+    status,
+    confirmation,
+    setConfirmation,
+    working,
+    error,
+    errorCode,
+    conflicts,
+    notice,
+    refresh,
+    push,
+    confirm,
+    pull
+  } = useGitHubPush(refreshKey, workflowId, onPulled)
 
   return (
     <section className="space-y-3 rounded-lg border border-border bg-surface p-3.5">
@@ -155,14 +46,18 @@ export function PushPanel({
             </p>
           )}
         </div>
-        <Button onClick={refresh} size="sm" type="button" variant="outline">
+        <Button
+          onClick={() => void refresh()}
+          size="sm"
+          type="button"
+          variant="outline">
           Refresh
         </Button>
       </div>
       {status?.linked && (
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span className="size-1.5 rounded-full bg-primary" />
-          ↑ {status.ahead} commit(s) to push
+          <span className="size-1.5 rounded-full bg-primary" />↑ {status.ahead}{" "}
+          commit(s) to push
         </p>
       )}
       {confirmation && (
@@ -193,7 +88,7 @@ export function PushPanel({
       <div className="grid grid-cols-2 gap-2">
         <Button
           disabled={!status?.linked || working || Boolean(confirmation)}
-          onClick={pull}
+          onClick={() => void pull()}
           type="button"
           variant="outline">
           {working ? "Pulling…" : "Pull"}
@@ -205,13 +100,12 @@ export function PushPanel({
             working ||
             Boolean(confirmation)
           }
-          onClick={() => push()}
+          onClick={() => void push()}
           type="button">
           {working ? "Working…" : "Push"}
         </Button>
       </div>
-      {error === "GitHub reconnection required." ||
-      error?.includes("GitHub reconnection") ? (
+      {errorCode === "REAUTH_REQUIRED" && (
         <Button
           className="w-full"
           onClick={onReconnect}
@@ -219,7 +113,7 @@ export function PushPanel({
           variant="outline">
           Reconnect
         </Button>
-      ) : null}
+      )}
       {notice && <p className="break-words text-xs text-success">{notice}</p>}
       {conflicts.length > 0 && (
         <div
@@ -228,7 +122,9 @@ export function PushPanel({
           role="alert">
           <p className="font-medium">Conflicted files:</p>
           <ul className="mt-1 list-inside list-disc space-y-0.5 break-all">
-            {conflicts.map((file) => <li key={file}>{file}</li>)}
+            {conflicts.map((file) => (
+              <li key={file}>{file}</li>
+            ))}
           </ul>
         </div>
       )}
