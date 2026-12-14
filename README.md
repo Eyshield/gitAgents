@@ -16,23 +16,23 @@ Instead of working with large and difficult-to-read JSON files, GitAgent Studio 
 
 When an n8n workflow JSON file is opened on GitHub, GitAgent Studio can detect it and replace the raw JSON experience with a visual representation.
 
-* Detect n8n workflow JSON files on GitHub
-* Visualize nodes and connections
-* Inspect workflow structure through a graph-based interface
-* Switch between the visual workflow and the original JSON
-* Read-only visualization to prevent accidental modifications
+- Detect n8n workflow JSON files on GitHub
+- Visualize nodes and connections
+- Inspect workflow structure through a graph-based interface
+- Switch between the visual workflow and the original JSON
+- Read-only visualization to prevent accidental modifications
 
 ### 🗂️ Local workflow versioning
 
 GitAgent Studio provides a lightweight Git-style workflow directly in the browser.
 
-* Create local workflow snapshots
-* Detect changes between workflow versions
-* Add modified workflows to the local index
-* Create local commits
-* View local workflow status
-* Browse recent local commits
-* Store version history locally using IndexedDB
+- Create local workflow snapshots
+- Detect changes between workflow versions
+- Add modified workflows to the local index
+- Create local commits
+- View local workflow status
+- Browse recent local commits
+- Store version history locally using IndexedDB
 
 ### 🧩 Local n8n support
 
@@ -40,8 +40,8 @@ The extension can also detect workflows opened from an n8n instance running loca
 
 Supported local addresses include:
 
-* `localhost`
-* `127.0.0.1`
+- `localhost`
+- `127.0.0.1`
 
 This allows you to work on an n8n workflow locally while keeping a lightweight version history directly in the browser.
 
@@ -53,7 +53,7 @@ This allows you to work on an n8n workflow locally while keeping a lightweight v
 
 GitAgent Studio detects an n8n workflow JSON file on GitHub and transforms it into a visual workflow graph.
 
-<video src="./assets/visulize%20woekflow.mp4" controls width="100%">
+<video src="./assets/visualizeWorkflow.mp4" controls width="100%">
   Your browser does not support embedded videos.
 </video>
 
@@ -65,7 +65,7 @@ GitAgent Studio detects an n8n workflow JSON file on GitHub and transforms it in
 
 The local versioning workflow allows you to detect changes, add them to the local index, and create local commits.
 
-<video src="./assets/versionning.mp4" controls width="100%">
+<video src="./assets/version.mp4" controls width="100%">
   Your browser does not support embedded videos.
 </video>
 
@@ -110,12 +110,12 @@ The **Connect with GitHub** interface is already present, but remote Git operati
 
 The following features are currently under development:
 
-* GitHub authentication
-* Remote repository linking
-* Fetching remote workflow versions
-* Pushing workflow changes
-* Remote synchronization
-* Pull Request creation
+- GitHub authentication
+- Remote repository linking
+- Fetching remote workflow versions
+- Pushing workflow changes
+- Remote synchronization
+- Pull Request creation
 
 For now, the reliable workflow is the **local versioning flow**.
 
@@ -123,12 +123,12 @@ For now, the reliable workflow is the **local versioning flow**.
 
 Currently, GitAgent Studio supports:
 
-* ✅ n8n
+- ✅ n8n
 
 Planned:
 
-* ⏳ Zapier
-* ⏳ Make
+- ⏳ Zapier
+- ⏳ Make
 
 ---
 
@@ -138,35 +138,35 @@ The next stages of GitAgent Studio will focus on remote collaboration and more a
 
 ### Version Control
 
-* [ ] Branch management
-* [ ] Branch-based workflow versions
-* [ ] Visual diffs between workflow versions
-* [ ] Visual diffs between branches
-* [ ] Improved conflict detection
-* [ ] Conflict resolution
+- [ ] Branch management
+- [ ] Branch-based workflow versions
+- [ ] Visual diffs between workflow versions
+- [ ] Visual diffs between branches
+- [ ] Improved conflict detection
+- [ ] Conflict resolution
 
 ### GitHub
 
-* [ ] GitHub authentication
-* [ ] Connect repositories
-* [ ] Pull latest workflow versions
-* [ ] Push workflow changes
-* [ ] Create Pull Requests
-* [ ] Remote synchronization
+- [ ] GitHub authentication
+- [ ] Connect repositories
+- [ ] Pull latest workflow versions
+- [ ] Push workflow changes
+- [ ] Create Pull Requests
+- [ ] Remote synchronization
 
 ### GitLab
 
-* [ ] GitLab authentication
-* [ ] Repository integration
-* [ ] Push workflow changes
-* [ ] Create Merge Requests
+- [ ] GitLab authentication
+- [ ] Repository integration
+- [ ] Push workflow changes
+- [ ] Create Merge Requests
 
 ### Workflow Formats
 
-* [x] n8n
-* [ ] Zapier
-* [ ] Make
-* [ ] Additional workflow formats
+- [x] n8n
+- [ ] Zapier
+- [ ] Make
+- [ ] Additional workflow formats
 
 ---
 
@@ -191,9 +191,9 @@ GitAgent Studio is built with:
 
 Make sure you have:
 
-* Node.js
-* npm
-* Google Chrome or another Chromium-based browser
+- Node.js
+- npm
+- Google Chrome or another Chromium-based browser
 
 ## Installation
 
@@ -280,24 +280,23 @@ GitAgent Studio is currently an **early-stage prototype**.
 
 ### Available today
 
-* ✅ n8n workflow detection on GitHub
-* ✅ Visual workflow visualization
-* ✅ JSON ↔ visual view
-* ✅ Local workflow snapshots
-* ✅ Change detection
-* ✅ Local `Add` / `Commit` workflow
-* ✅ Local commit history
-* ✅ Local n8n workflow support
+- ✅ n8n workflow detection on GitHub
+- ✅ Visual workflow visualization
+- ✅ JSON ↔ visual view
+- ✅ Local workflow snapshots
+- ✅ Change detection
+- ✅ Local `Add` / `Commit` workflow
+- ✅ Local commit history
+- ✅ Local n8n workflow support
 
 ### In development
 
-* 🚧 GitHub authentication
-* 🚧 Remote repository synchronization
-* 🚧 Branch management
-* 🚧 Visual diffs
-* 🚧 Pull Requests
-* 🚧 GitLab integration
-* 🚧 Conflict resolution
+- 🚧 GitHub authentication
+- 🚧 Remote repository synchronization
+- 🚧 Branch management
+- 🚧 Visual diffs
+- 🚧 Pull Requests
+- 🚧 GitLab integration
+- 🚧 Conflict resolution
 
 The current focus is validating the workflow visualization and local versioning experience before expanding into remote collaboration.
-
